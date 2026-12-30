@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">দেশী ফুড</string>
+    <string name="cd_back">ফিরে যান</string>
+    <string name="cd_search">খুঁজুন</string>
+    <string name="cd_cart">কার্ট খুলুন</string>
+    <string name="cd_favorite">পছন্দে যোগ করুন</string>
+    <string name="cd_location_selector">জেলা নির্বাচন করুন</string>
+    <string name="cd_close">বন্ধ করুন</string>
+    <string name="cd_hero_biryani">ঢাকার ঐতিহ্যবাহী কাচ্চি বিরিয়ানি</string>
+    <string name="cd_heritage_banner">সারা বাংলাদেশের ঐতিহ্যবাহী বিখ্যাত খাবার</string>
+    <string name="cd_bazar_banner">তাজা গ্রোসারি ও ফার্ম-টু-হোম বাজার</string>
+    <string name="cd_delivery_illustration">বাংলাদেশের ৬৪ জেলায় ডেলিভারি রাইডার</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "দেশী ফুড",
+  "description": "বাংলাদেশের ৬৪ জেলায় খাবার, গ্রোসারি ও আঞ্চলিক বিখ্যাত খাবারের আধুনিক ডেলিভারি অ্যাপ।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

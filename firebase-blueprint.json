@@ -1,0 +1,114 @@
+{
+  "entities": {
+    "CloudOrder": {
+      "title": "CloudOrder",
+      "description": "A user's placed food, heritage, or bazar delivery order synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner Firebase UID" },
+        "orderCode": { "type": "string", "description": "Human-readable order code e.g. DF-1234" },
+        "summaryBn": { "type": "string", "description": "Bengali item summary string" },
+        "itemCount": { "type": "integer", "description": "Total quantity of items" },
+        "districtBn": { "type": "string", "description": "Destination district name in Bengali" },
+        "areaDetailBn": { "type": "string", "description": "Upazila/Union/Area detail" },
+        "totalAmount": { "type": "integer", "description": "Final total payable in BDT" },
+        "discountAmount": { "type": "integer", "description": "Applied promo discount in BDT" },
+        "deliveryModeBn": { "type": "string", "description": "Express / Eco Saver / Bazar Hub" },
+        "paymentMethodBn": { "type": "string", "description": "bKash / Nagad / Rocket / Card / COD" },
+        "scheduleSlotBn": { "type": "string", "description": "Instant or scheduled delivery slot" },
+        "groupSplitCount": { "type": "integer", "description": "Number of people splitting the bill" },
+        "statusStep": { "type": "integer", "description": "Live tracking step from 0 to 4 (terminal)" },
+        "riderNameBn": { "type": "string", "description": "Assigned rider display name" },
+        "riderPhone": { "type": "string", "description": "Assigned rider contact number" },
+        "interDistrict": { "type": "boolean", "description": "True if order includes inter-district heritage shipping" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId",
+        "orderCode",
+        "summaryBn",
+        "itemCount",
+        "districtBn",
+        "areaDetailBn",
+        "totalAmount",
+        "discountAmount",
+        "deliveryModeBn",
+        "paymentMethodBn",
+        "scheduleSlotBn",
+        "groupSplitCount",
+        "statusStep",
+        "riderNameBn",
+        "riderPhone",
+        "interDistrict",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudFavorite": {
+      "title": "CloudFavorite",
+      "description": "A restaurant or heritage food bookmarked by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner Firebase UID" },
+        "titleBn": { "type": "string", "description": "Restaurant or heritage food name" },
+        "subtitleBn": { "type": "string", "description": "Cuisine or district origin subtitle" },
+        "type": { "type": "string", "enum": ["restaurant", "heritage"], "description": "Favorite item category" },
+        "rating": { "type": "number", "description": "Rating between 0 and 5" },
+        "imageKey": { "type": "string", "description": "Bundled drawable identifier key" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "titleBn", "subtitleBn", "type", "rating", "imageKey", "createdAt"]
+    },
+    "CloudAddress": {
+      "title": "CloudAddress",
+      "description": "A saved delivery address in any of the 64 districts of Bangladesh.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner Firebase UID" },
+        "labelBn": { "type": "string", "description": "Short label such as বাসা or অফিস" },
+        "districtId": { "type": "string", "description": "One of the 64 district IDs" },
+        "areaDetailBn": { "type": "string", "description": "Upazila/Union/Road detail" },
+        "landmarkBn": { "type": "string", "description": "Nearby bazar or landmark" },
+        "defaultAddress": { "type": "boolean", "description": "Whether this is the default address" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp set via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "labelBn", "districtId", "areaDetailBn", "landmarkBn", "defaultAddress", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "User's DeshiPass status, loyalty points, selected district, and theme preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner Firebase UID" },
+        "selectedDistrictId": { "type": "string", "description": "Currently selected Bangladesh district ID" },
+        "areaDetailBn": { "type": "string", "description": "Selected area description" },
+        "deshiPassActive": { "type": "boolean", "description": "DeshiPass membership toggle" },
+        "loyaltyPoints": { "type": "integer", "description": "Accumulated DeshiFood reward points" },
+        "darkTheme": { "type": "boolean", "description": "Dark mode preference" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update server timestamp" }
+      },
+      "required": ["userId", "selectedDistrictId", "areaDetailBn", "deshiPassActive", "loyaltyPoints", "darkTheme", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/CloudOrder" },
+      "description": "Per-user orders placed across all 64 districts"
+    },
+    "/users/{userId}/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/CloudFavorite" },
+      "description": "Per-user bookmarked restaurants and GI heritage foods"
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/CloudAddress" },
+      "description": "Per-user saved addresses across Bangladesh"
+    },
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Per-user DeshiPass, loyalty points, and app preferences"
+    }
+  }
+}

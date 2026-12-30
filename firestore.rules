@@ -1,0 +1,175 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validators ---
+    function isValidOrder(data, userId) {
+      return data.userId == userId &&
+        data.orderCode is string && data.orderCode.size() >= 3 && data.orderCode.size() <= 32 &&
+        data.summaryBn is string && data.summaryBn.size() >= 1 && data.summaryBn.size() <= 1000 &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 200 &&
+        data.districtBn is string && data.districtBn.size() >= 1 && data.districtBn.size() <= 80 &&
+        data.areaDetailBn is string && data.areaDetailBn.size() >= 1 && data.areaDetailBn.size() <= 200 &&
+        data.totalAmount is int && data.totalAmount >= 0 && data.totalAmount <= 500000 &&
+        data.discountAmount is int && data.discountAmount >= 0 && data.discountAmount <= 50000 &&
+        data.deliveryModeBn is string && data.deliveryModeBn.size() >= 1 && data.deliveryModeBn.size() <= 80 &&
+        data.paymentMethodBn is string && data.paymentMethodBn.size() >= 1 && data.paymentMethodBn.size() <= 80 &&
+        data.scheduleSlotBn is string && data.scheduleSlotBn.size() >= 1 && data.scheduleSlotBn.size() <= 100 &&
+        data.groupSplitCount is int && data.groupSplitCount >= 1 && data.groupSplitCount <= 20 &&
+        data.statusStep is int && data.statusStep >= 0 && data.statusStep <= 4 &&
+        data.riderNameBn is string && data.riderNameBn.size() >= 1 && data.riderNameBn.size() <= 80 &&
+        data.riderPhone is string && data.riderPhone.size() >= 5 && data.riderPhone.size() <= 30 &&
+        data.interDistrict is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFavorite(data, userId) {
+      return data.userId == userId &&
+        data.titleBn is string && data.titleBn.size() >= 1 && data.titleBn.size() <= 120 &&
+        data.subtitleBn is string && data.subtitleBn.size() >= 1 && data.subtitleBn.size() <= 200 &&
+        data.type in ['restaurant', 'heritage'] &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 64 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAddress(data, userId) {
+      return data.userId == userId &&
+        data.labelBn is string && data.labelBn.size() >= 1 && data.labelBn.size() <= 60 &&
+        data.districtId is string && data.districtId.size() >= 2 && data.districtId.size() <= 40 &&
+        data.areaDetailBn is string && data.areaDetailBn.size() >= 1 && data.areaDetailBn.size() <= 200 &&
+        data.landmarkBn is string && data.landmarkBn.size() >= 1 && data.landmarkBn.size() <= 200 &&
+        data.defaultAddress is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.userId == userId &&
+        data.selectedDistrictId is string && data.selectedDistrictId.size() >= 2 && data.selectedDistrictId.size() <= 40 &&
+        data.areaDetailBn is string && data.areaDetailBn.size() >= 1 && data.areaDetailBn.size() <= 200 &&
+        data.deshiPassActive is bool &&
+        data.loyaltyPoints is int && data.loyaltyPoints >= 0 && data.loyaltyPoints <= 10000000 &&
+        data.darkTheme is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Scoped Subcollections ---
+    match /users/{userId} {
+      // Orders
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(orderId) &&
+          incoming().keys().hasAll([
+            'userId', 'orderCode', 'summaryBn', 'itemCount', 'districtBn',
+            'areaDetailBn', 'totalAmount', 'discountAmount', 'deliveryModeBn',
+            'paymentMethodBn', 'scheduleSlotBn', 'groupSplitCount', 'statusStep',
+            'riderNameBn', 'riderPhone', 'interDistrict', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'orderCode', 'summaryBn', 'itemCount', 'districtBn',
+            'areaDetailBn', 'totalAmount', 'discountAmount', 'deliveryModeBn',
+            'paymentMethodBn', 'scheduleSlotBn', 'groupSplitCount', 'statusStep',
+            'riderNameBn', 'riderPhone', 'interDistrict', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().statusStep == 0 &&
+          isValidOrder(incoming(), userId);
+
+        // Terminal lock: delivered orders (statusStep == 4) cannot be updated
+        allow update: if isOwner(userId) &&
+          isValidId(orderId) &&
+          isValidOrder(incoming(), userId) &&
+          existing().statusStep < 4 &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().statusStep >= existing().statusStep &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['statusStep', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Favorites
+      match /favorites/{favId} {
+        allow get: if isOwner(userId) && isValidId(favId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(favId) &&
+          incoming().keys().hasAll(['userId', 'titleBn', 'subtitleBn', 'type', 'rating', 'imageKey', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'titleBn', 'subtitleBn', 'type', 'rating', 'imageKey', 'createdAt']) &&
+          isValidFavorite(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(favId);
+      }
+
+      // Saved Addresses
+      match /addresses/{addressId} {
+        allow get: if isOwner(userId) && isValidId(addressId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(addressId) &&
+          incoming().keys().hasAll(['userId', 'labelBn', 'districtId', 'areaDetailBn', 'landmarkBn', 'defaultAddress', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'labelBn', 'districtId', 'areaDetailBn', 'landmarkBn', 'defaultAddress', 'createdAt', 'updatedAt']) &&
+          isValidAddress(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(addressId) &&
+          isValidAddress(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['labelBn', 'districtId', 'areaDetailBn', 'landmarkBn', 'defaultAddress', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(addressId);
+      }
+
+      // User Preferences & DeshiPass
+      match /profile/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(docId) &&
+          incoming().keys().hasAll(['userId', 'selectedDistrictId', 'areaDetailBn', 'deshiPassActive', 'loyaltyPoints', 'darkTheme', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'selectedDistrictId', 'areaDetailBn', 'deshiPassActive', 'loyaltyPoints', 'darkTheme', 'createdAt', 'updatedAt']) &&
+          isValidPreferences(incoming(), userId);
+        allow update: if isOwner(userId) &&
+          isValidId(docId) &&
+          isValidPreferences(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['selectedDistrictId', 'areaDetailBn', 'deshiPassActive', 'loyaltyPoints', 'darkTheme', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+  }
+}
